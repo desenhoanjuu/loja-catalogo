@@ -88,7 +88,7 @@ export default async function CardProduto({ produto, r2BaseUrl, meta, conjunto, 
                   />
                   {rotuloPeca(p)}
                   {preco(p) ? (
-                    <span className={local.precoPeca}>{formatarReal(preco(p)!.caixa ?? preco(p)!.peca)}</span>
+                    <span className={local.precoPeca}>{formatarReal(preco(p)!.peca)}</span>
                   ) : null}
                 </li>
               )
@@ -104,11 +104,13 @@ export default async function CardProduto({ produto, r2BaseUrl, meta, conjunto, 
           {preco(produto) ? (
             <div className={local.blocoPreco}>
               <p className={local.precoCard}>
-                {formatarReal(preco(produto)!.caixa ?? preco(produto)!.peca)}
-                <span>{preco(produto)!.caixa ? ' a caixa' : ' por peça'}</span>
+                {formatarReal(preco(produto)!.peca)}
+                <span> por peça</span>
               </p>
               {preco(produto)!.caixa ? (
-                <p className={local.precoPecaCard}>{formatarReal(preco(produto)!.peca)} por peça</p>
+                <p className={local.precoPecaCard}>
+                  caixa com {preco(produto)!.pecas}: {formatarReal(preco(produto)!.caixa)}
+                </p>
               ) : null}
             </div>
           ) : null}

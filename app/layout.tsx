@@ -4,7 +4,6 @@ import './globals.css'
 import Rodape from './componentes/Rodape'
 import ProtecaoImagens from './componentes/ProtecaoImagens'
 import { lerSessao } from './lib/sessao-servidor'
-import { padraoMarcaDagua } from './lib/marcaDagua'
 
 // Sans-serif neutra no estilo Helvetica, usada em todo o site
 const inter = Inter({
@@ -26,12 +25,10 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  // Clientes (acesso temporário): marca d'água com o nome em todas as fotos e proteção contra download
+  // Clientes (acesso temporário): proteção contra salvar as fotos (sem marca d'água)
   const sessao = await lerSessao()
   const cliente = sessao?.tipo === 'cliente'
-  const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-  const estiloBody: React.CSSProperties & Record<string, string | number> = { margin: 0, padding: 0 }
-  if (cliente) estiloBody['--marca-dagua'] = padraoMarcaDagua(`${sessao!.nome} · ${hoje}`)
+  const estiloBody: React.CSSProperties = { margin: 0, padding: 0 }
 
   return (
     <html lang="pt-BR" className={inter.variable}>

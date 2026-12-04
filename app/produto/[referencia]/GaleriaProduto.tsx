@@ -555,22 +555,31 @@ export default function GaleriaProduto({ pecas, r2BaseUrl, fotosConjunto = [] }:
         </p>
 
         {/* Preço (só aparece se estiver liberado para quem está vendo).
-            Destaque = valor da caixa selecionada; embaixo, menor, o preço por peça. */}
+            Destaque = preço por peça; embaixo, menor, o valor da caixa selecionada. */}
         {(() => {
           const infos = pecas.map((p) => corAtual?.porPeca[p.referencia])
           const comCaixa = infos.every((i) => i?.preco && i?.pecas)
           if (comCaixa && infos.length > 0) {
-            const totalCaixas = infos.reduce((soma, i) => soma + i!.preco! * i!.pecas!, 0)
+            if (ehConjunto) {
+              return (
+                <div className={styles.precoDestaque}>
+                  {pecas.map((p, i) => (
+                    <p key={p.referencia}>
+                      <strong>{real(infos[i]!.preco!)}</strong>
+                      <span> por peça · {rotuloCurto(p)}</span>
+                    </p>
+                  ))}
+                </div>
+              )
+            }
             return (
               <div className={styles.precoDestaque}>
                 <p>
-                  <strong>{real(totalCaixas)}</strong>
-                  <span>{ehConjunto ? ' as caixas do conjunto nesta cor' : ` a caixa com ${infos[0]!.pecas} peças`}</span>
+                  <strong>{real(infos[0]!.preco!)}</strong>
+                  <span> por peça</span>
                 </p>
                 <p className={styles.precoPecaPequeno}>
-                  {ehConjunto
-                    ? pecas.map((p, i) => `${rotuloCurto(p)}: ${real(infos[i]!.preco!)} por peça`).join(' · ')
-                    : `${real(infos[0]!.preco!)} por peça`}
+                  caixa com {infos[0]!.pecas} peças: {real(infos[0]!.preco! * infos[0]!.pecas!)}
                 </p>
               </div>
             )
@@ -687,8 +696,8 @@ export default function GaleriaProduto({ pecas, r2BaseUrl, fotosConjunto = [] }:
                       <span className={styles.linhaPreco}>
                         {info.pecas ? (
                           <>
-                            <strong>{real(info.preco * info.pecas)}</strong> a caixa
-                            <span className={styles.precoPecaPequeno}> · {real(info.preco)} por peça</span>
+                            <strong>{real(info.preco)}</strong> por peça
+                            <span className={styles.precoPecaPequeno}> · caixa {real(info.preco * info.pecas)}</span>
                           </>
                         ) : (
                           <>
