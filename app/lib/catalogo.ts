@@ -300,6 +300,10 @@ export function capaDoItem(
         outra: ordenada.find((f) => tipoDaFoto(f.arquivo) !== 1),
         neutra: !!cor && ehCorNeutra(cor),
         semCor: !cor,
+        // posição da primeira frente na ordem do painel: a primeira frente da lista vira a capa
+        posFrente: ordenada.some((f) => tipoDaFoto(f.arquivo) === 0)
+          ? fotosConjunto.indexOf(ordenada.find((f) => tipoDaFoto(f.arquivo) === 0)!)
+          : Number.MAX_SAFE_INTEGER,
       }
     })
     const escolhida =
@@ -307,6 +311,7 @@ export function capaDoItem(
       [...info].sort(
         (a, b) =>
           Number(!!b.frente) - Number(!!a.frente) ||
+          a.posFrente - b.posFrente ||
           Number(a.semCor) - Number(b.semCor) ||
           Number(a.neutra) - Number(b.neutra) ||
           Number(!!b.costas) - Number(!!a.costas) ||
