@@ -1073,19 +1073,30 @@ export function familiasDeLooks(produtos: Produto[]): number[] {
 }
 
 // Chave de ordem com os looks. "base" é a chaveNatural de cada peça (a mesma lista de produtos).
+// 1º blocos por tipo de peça (vestidos, blusas, camisas, casacos, saias, calças...), como antes;
+// cada look entra inteiro no bloco da sua peça principal, com as peças lado a lado.
+// Peça sem par fica no bloco dela, com o mesmo tipo e o mesmo tecido juntos.
 export function chavesComLooks(produtos: Produto[], base: Chave[]): Chave[] {
   const familia = familiasDeLooks(produtos)
   const prefixo = base.map((c) => c.slice(0, 6)) // seção, sem foto, idade, plus, gênero, departamento
-  const resumo = new Map<number, { prefixo: Chave; novidade: boolean; estoque: number }>()
+  const ancoraDe = (p: Produto, i: number): Chave => [
+    categoriaDaPeca(p.tipo_peca),
+    normalizarTexto(p.tipo_peca || ''),
+    normalizarTexto(p.grupo || ''),
+    i,
+  ]
+  const resumo = new Map<number, { prefixo: Chave; ancora: Chave; novidade: boolean; estoque: number }>()
   produtos.forEach((p, i) => {
     const f = familia[i]
     const atual = resumo.get(f)
     const estoque = Number(p.estoque_pe) || 0
     if (!atual) {
-      resumo.set(f, { prefixo: prefixo[i], novidade: !!p.novidade, estoque })
+      resumo.set(f, { prefixo: prefixo[i], ancora: ancoraDe(p, i), novidade: !!p.novidade, estoque })
       return
     }
     if (compararChaves(prefixo[i], atual.prefixo) < 0) atual.prefixo = prefixo[i]
+    const ancora = ancoraDe(p, i)
+    if (compararChaves(ancora, atual.ancora) < 0) atual.ancora = ancora
     atual.novidade = atual.novidade || !!p.novidade
     atual.estoque += estoque
   })
@@ -1093,6 +1104,9 @@ export function chavesComLooks(produtos: Produto[], base: Chave[]): Chave[] {
     const r = resumo.get(familia[i])!
     return [
       ...r.prefixo,
+      r.ancora[0], // bloco do tipo de peça principal do look
+      r.ancora[1], // tipo exato (vestido curto, vestido longo...)
+      r.ancora[2], // tecido
       r.novidade ? 0 : 1,
       -r.estoque,
       familia[i],
