@@ -1002,6 +1002,107 @@ export function chaveNatural(pecas: Produto[], qualidade: number, ehConjunto: bo
   ]
 }
 
+// ==========================================
+// ORDEM POR LOOKS ("ordem recomendada", como nas lojas de moda)
+// Peças que combinam ficam lado a lado: mesma estampa (PRINT) no mesmo tecido e departamento, ou a
+// mesma cor lisa no mesmo tecido em referências cadastradas juntas (códigos até 20 de distância).
+// Dentro do look: parte de cima → sobreposição → vestido/macacão → parte de baixo.
+// As famílias seguem: sem foto de modelo por último; novidades; mais estoque. O painel usa a mesma regra.
+// ==========================================
+const DISTANCIA_REFS_LOOK = 20
+
+function posicaoNoLook(tipo: string | null | undefined): number {
+  const n = normalizarTexto(tipo || '')
+  if (/(blusao|casac|jaquet|blaz|colet|cardig|kimon|moletom|sueter|sweater|trico)/.test(n)) return 1
+  if (/(vestid|macac|macaq|jardineira)/.test(n)) return 2
+  if (/(saia|short|bermud|calc|legging|pantalon|jogger|pantacourt)/.test(n)) return 3
+  if (/(cropp|top|regat|body|bata|blus|camis|tshirt)/.test(n)) return 0
+  return 4
+}
+
+function coresAVendaNorm(p: Produto): string[] {
+  const caixas = Array.isArray(p.caixas) ? p.caixas : []
+  const cores: string[] = []
+  caixas
+    .filter((cx: Produto) => /^[A-Za-z]+$/.test(String(cx.caixa || '').trim()))
+    .filter((cx: Produto) => !cx.esgotada || cx.estoque > 0 || cx.programacao)
+    .forEach((cx: Produto) =>
+      (cx.cores || []).forEach((c: string) => {
+        const n = normalizarTexto(c)
+        if (n && !cores.includes(n)) cores.push(n)
+      })
+    )
+  return cores
+}
+
+// Devolve, para cada peça, o número da família (o menor índice da família)
+export function familiasDeLooks(produtos: Produto[]): number[] {
+  const pai = produtos.map((_, i) => i)
+  const raiz = (i: number): number => (pai[i] === i ? i : (pai[i] = raiz(pai[i])))
+  const unir = (a: number, b: number) => {
+    const ra = raiz(a)
+    const rb = raiz(b)
+    if (ra !== rb) pai[Math.max(ra, rb)] = Math.min(ra, rb)
+  }
+  const grupos = new Map<string, number[]>()
+  produtos.forEach((p, i) => {
+    const tecido = normalizarTexto(p.grupo || '')
+    if (!tecido) return
+    const dep = normalizarTexto(p.departamento || '')
+    coresAVendaNorm(p).forEach((cor) => {
+      const estampa = cor.includes('print') || cor.includes('estampa')
+      const chave = `${estampa ? 'e' : 'l'}|${tecido}|${dep}|${cor}`
+      grupos.set(chave, [...(grupos.get(chave) || []), i])
+    })
+  })
+  const numero = (i: number) => {
+    const m = String(produtos[i].referencia || '').match(/^\d+/)
+    return m ? Number(m[0]) : NaN
+  }
+  grupos.forEach((membros, chave) => {
+    if (chave.startsWith('e|')) {
+      membros.slice(1).forEach((i) => unir(membros[0], i))
+      return
+    }
+    const comNumero = membros.filter((i) => !Number.isNaN(numero(i))).sort((a, b) => numero(a) - numero(b) || a - b)
+    for (let k = 1; k < comNumero.length; k++) {
+      if (numero(comNumero[k]) - numero(comNumero[k - 1]) <= DISTANCIA_REFS_LOOK) unir(comNumero[k - 1], comNumero[k])
+    }
+  })
+  return produtos.map((_, i) => raiz(i))
+}
+
+// Chave de ordem com os looks. "base" é a chaveNatural de cada peça (a mesma lista de produtos).
+export function chavesComLooks(produtos: Produto[], base: Chave[]): Chave[] {
+  const familia = familiasDeLooks(produtos)
+  const prefixo = base.map((c) => c.slice(0, 6)) // seção, sem foto, idade, plus, gênero, departamento
+  const resumo = new Map<number, { prefixo: Chave; novidade: boolean; estoque: number }>()
+  produtos.forEach((p, i) => {
+    const f = familia[i]
+    const atual = resumo.get(f)
+    const estoque = Number(p.estoque_pe) || 0
+    if (!atual) {
+      resumo.set(f, { prefixo: prefixo[i], novidade: !!p.novidade, estoque })
+      return
+    }
+    if (compararChaves(prefixo[i], atual.prefixo) < 0) atual.prefixo = prefixo[i]
+    atual.novidade = atual.novidade || !!p.novidade
+    atual.estoque += estoque
+  })
+  return produtos.map((p, i) => {
+    const r = resumo.get(familia[i])!
+    return [
+      ...r.prefixo,
+      r.novidade ? 0 : 1,
+      -r.estoque,
+      familia[i],
+      posicaoNoLook(p.tipo_peca),
+      normalizarTexto(p.tipo_peca || ''),
+      i,
+    ]
+  })
+}
+
 function compararChaves(a: Chave, b: Chave) {
   for (let i = 0; i < a.length; i++) {
     const x = a[i]
@@ -1037,8 +1138,15 @@ export function organizarVitrine(
     }
   })
 
+  // Ordem automática por looks: peças que combinam ficam lado a lado
+  const comLooks = chavesComLooks(
+    dados.map((d) => pecasDoItem(d.item)[0]),
+    dados.map((d) => d.natural)
+  )
+  dados.forEach((d, i) => (d.natural = comLooks[i]))
+
   type Dado = (typeof dados)[number]
-  // Ordem manual primeiro; o resto segue a ordem natural (idade, gênero, tipo de peça, tecido)
+  // Ordem manual primeiro; o resto segue a ordem por looks (idade, gênero, família, peça)
   const ordenar = (lista: Dado[], campo: 'ordemVitrine' | 'ordemNovidades') =>
     [...lista]
       .sort((a, b) => a[campo] - b[campo] || compararChaves(a.natural, b.natural) || a.indice - b.indice)
