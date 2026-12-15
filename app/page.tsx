@@ -14,6 +14,7 @@ import {
   buscarProdutosVitrine,
   carregarEstrutura,
   montarUrlFiltro,
+  organizarPorDepartamento,
   organizarVitrine,
   type Produto,
   urlArquivoPainel,
@@ -73,7 +74,7 @@ export default async function Vitrine({
     .filter((b) => b.imagem_url)
   // Peças sempre sozinhas nas seções delas; os conjuntos ganham uma seção própria
   const itens: ItemVitrine[] = produtos.map((produto) => ({ tipo: 'produto', produto }))
-  const conjuntos = await conjuntosDaVitrine(produtos)
+  const conjuntos = ehTodos ? await conjuntosDaVitrine(produtos) : [] // conjuntos: só na aba TODOS
   const configMarcaAtiva = !ehTodos ? estrutura.mapaLogos[marca] : null
 
   const filtrosAtivos: { chave: string; label: string; valor: string }[] = []
@@ -90,8 +91,11 @@ export default async function Vitrine({
   if (precosEscolhidos.length)
     filtrosAtivos.push({ chave: 'preco', label: 'Preço', valor: precosEscolhidos.map((c) => formatarReal(c / 100)).join(', ') })
 
-  // Novidades no topo só na vitrine sem filtros; depois, as seções por departamento
-  const secoes = organizarVitrine(itens, conjuntos, filtrosAtivos.length === 0)
+  // Aba TODOS: a vitrine montada (Novidades sem filtros, Conjuntos, seções, ordem manual do painel).
+  // Abas das marcas: todas as peças por departamento, na ordem automática por looks.
+  const secoes = ehTodos
+    ? organizarVitrine(itens, conjuntos, filtrosAtivos.length === 0)
+    : organizarPorDepartamento(itens)
   const mostrarTitulos = secoes.length > 1
 
   return (

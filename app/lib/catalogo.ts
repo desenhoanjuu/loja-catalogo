@@ -1114,6 +1114,43 @@ function compararChaves(a: Chave, b: Chave) {
   return 0
 }
 
+// Abas das marcas: todas as peças, uma seção por departamento, na ordem automática por looks.
+// A ordem manual da marca (coluna ordem_marca, ajustada no painel) tem prioridade e é separada da aba TODOS.
+export function organizarPorDepartamento(itens: ItemVitrine[]): SecaoVitrine[] {
+  const produtos = itens.filter((i): i is { tipo: 'produto'; produto: Produto } => i.tipo === 'produto')
+  if (produtos.length === 0) return []
+  const base = produtos.map((i) => chaveNatural([i.produto], capaDoItem([i.produto], '').qualidade, false))
+  const chaves = chavesComLooks(
+    produtos.map((i) => i.produto),
+    base
+  )
+  const ordemMarca = (k: number) => {
+    const v = produtos[k].produto.ordem_marca
+    return typeof v === 'number' ? v : SEM_ORDEM
+  }
+  const grupos = new Map<string, { titulo: string; ordem: Chave; indices: number[] }>()
+  produtos.forEach((i, k) => {
+    const dep = normalizarTexto(i.produto.departamento || '') || 'outros'
+    const prefixo = base[k].slice(0, 6)
+    const g = grupos.get(dep)
+    if (!g) {
+      grupos.set(dep, { titulo: formatarNome(i.produto.departamento) || 'Outros', ordem: prefixo, indices: [k] })
+      return
+    }
+    g.indices.push(k)
+    if (compararChaves(prefixo, g.ordem) < 0) g.ordem = prefixo
+  })
+  return Array.from(grupos.entries())
+    .sort((a, b) => compararChaves(a[1].ordem, b[1].ordem) || a[0].localeCompare(b[0]))
+    .map(([dep, g]) => ({
+      chave: `dep-${dep}`,
+      titulo: g.titulo,
+      itens: g.indices
+        .sort((a, b) => ordemMarca(a) - ordemMarca(b) || compararChaves(chaves[a], chaves[b]) || a - b)
+        .map((k) => produtos[k]),
+    }))
+}
+
 export function organizarVitrine(
   itens: ItemVitrine[],
   conjuntos: ItemVitrine[],
