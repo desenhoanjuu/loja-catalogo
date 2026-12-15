@@ -10,8 +10,11 @@ export default function ProtecaoImagens() {
     const ehImagem = (alvo: EventTarget | null) =>
       alvo instanceof HTMLElement && (alvo.tagName === 'IMG' || !!alvo.closest('img, picture'))
 
+    // Botão direito bloqueado na página toda (exceto em campos de texto, como a busca)
     const bloquearMenu = (e: MouseEvent) => {
-      if (ehImagem(e.target)) e.preventDefault()
+      const alvo = e.target as HTMLElement | null
+      if (alvo?.closest?.('input, textarea')) return
+      e.preventDefault()
     }
     const bloquearArrastar = (e: DragEvent) => {
       if (ehImagem(e.target)) e.preventDefault()
